@@ -104,6 +104,69 @@ dotnet pack src/LightWord/LightWord.csproj -c Release -o ./nupkg
 dotnet run --project samples/LightWord.Sample/LightWord.Sample.csproj
 ```
 
+## 🚀 发布流程 / Publishing
+
+本仓库使用 **NuGet Trusted Publishing（OIDC 免密钥）** 发布，不存储任何长期 API Key。
+Publishing uses **NuGet Trusted Publishing (keyless OIDC)** — no long-lived API key is stored.
+
+### 机制 / How it works
+
+```
+push v* tag → GitHub Actions → GitHub 签发 OIDC token → NuGet 校验信任策略
+            → 换发 1 小时临时 API key → dotnet nuget push → NuGet.org
+```
+
+### 一次性配置 / One-time setup
+
+在 [nuget.org](https://www.nuget.org/) → 头像 → **Trusted Publishing** → Create，填写：
+
+| 字段 Field | 值 Value |
+|---|---|
+| Package owner | `ilyyin` |
+| Scopes | Push new packages and package versions |
+| Glob Patterns and Packages | `LightWord` |
+| Publisher | GitHubActions |
+| Repository Owner | `ily-yin` |
+| Repository | `lightword` |
+| Workflow | `package.yml`（仅文件名 / file name only） |
+| Environment | `production` |
+
+> ⚠️ **关键坑 / Gotcha**：workflow 中 `NuGet/login@v1` 的 `user` 必须是**创建该策略的 NuGet 账户用户名**（页面右上角显示名，本仓库为 `ily.yin`），**不是 Package owner**（`ilyyin`）。填错会报 HTTP 401 `No matching trust policy owned by user '...' was found`。
+> The `user` input must be the **policy creator's** NuGet username, NOT the Package owner — mixing them up causes HTTP 401.
+
+workflow 关键点 / Key points in `.github/workflows/package.yml`：
+
+```yaml
+permissions:
+  contents: write   # 创建 GitHub Release / create release
+  id-token: write   # 签发 OIDC token（必需 / required）
+environment: production   # 必须与策略的 Environment 一致 / must match policy
+```
+
+### 发布一个新版本 / Release a new version
+
+```bash
+git tag -a v1.0.1 -m "Release v1.0.1"
+git push origin v1.0.1
+```
+
+推送 tag 后 CI 自动完成：打包 → 创建 GitHub Release（附 `.nupkg` / `.snupkg`）→ 发布到 NuGet.org。
+On tag push, CI automatically packs, creates a GitHub Release with the packages, and publishes to NuGet.org.
+
+### 故障排查 / Troubleshooting
+
+| 现象 Symptom | 原因 Cause | 修复 Fix |
+|---|---|---|
+| NuGet login 401 `No matching trust policy` | `user` 填了 Package owner 而非创建者 | 改成 policy creator 的用户名（`ily.yin`） |
+| NuGet login 403 | 缺 `id-token: write` 权限 | 在 job 的 permissions 加上 |
+| `no matching policy` | Workflow 文件名与策略不符 | 核对文件名（不含路径 / no path prefix） |
+| 401 `policy owned by user` | Environment 不匹配 | 对齐 workflow 与策略的 Environment |
+| `already exists` on push | 版本已发布 | 递增版本号 / bump version（`--skip-duplicate` 已启用） |
+| 包页暂时 404 | CDN 索引延迟 / CDN propagation | 等待数分钟 / wait a few minutes |
+
+> 💡 若本机访问 `api.nuget.org` 被重定向到 `nuget.azure.cn` 镜像导致查不到包，那是本地网络劫持，不代表发布失败；以 GitHub Actions 的 push 步骤结果为准。
+> Local DNS/proxy may redirect `api.nuget.org` to a stale mirror — trust the CI push result instead.
+
 ## 📄 License
 
 MIT
