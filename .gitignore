@@ -1,0 +1,18 @@
+# 构建产物 / Build outputs
+**/bin/
+**/obj/
+*.user
+nupkg/
+
+# IDE
+.vs/
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# NuGet 本地测试缓存
+consumer-test/obj/
+consumer-test/bin/
