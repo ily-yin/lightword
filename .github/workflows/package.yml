@@ -9,10 +9,10 @@ on:
 jobs:
   pack:
     runs-on: ubuntu-latest
+    environment: prod   # 必须匹配 NuGet Trusted Publishing 中填写的 Environment
     permissions:
-      contents: write   # 允许创建 GitHub Release（默认 token 为只读，必须显式声明）
-    env:
-      NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+      contents: write   # 允许创建 GitHub Release
+      id-token: write   # 允许 OIDC token（NuGet Trusted Publishing 必需）
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -49,11 +49,19 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # 可选：推送到 NuGet.org（需在仓库 Secrets 配置 NUGET_API_KEY）
+      # NuGet Trusted Publishing（OIDC 免密钥登录，换取临时 API key）
+      - name: NuGet login (OIDC)
+        if: startsWith(github.ref, 'refs/tags/')
+        id: nuget-login
+        uses: NuGet/login@v1
+        with:
+          user: ilyyin   # NuGet 账户用户名（非邮箱），与 Trusted Publishing 的 Package owner 一致
+
+      # 推送到 NuGet.org（用 OIDC 换取的临时 key）
       - name: Push to NuGet.org
-        if: startsWith(github.ref, 'refs/tags/') && env.NUGET_API_KEY != ''
+        if: startsWith(github.ref, 'refs/tags/')
         run: |
           dotnet nuget push "./artifacts/*.nupkg" \
-            --api-key "$NUGET_API_KEY" \
+            --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" \
             --source https://api.nuget.org/v3/index.json \
             --skip-duplicate
