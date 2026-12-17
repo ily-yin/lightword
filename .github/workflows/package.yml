@@ -9,7 +9,7 @@ on:
 jobs:
   pack:
     runs-on: ubuntu-latest
-    environment: prod   # 必须匹配 NuGet Trusted Publishing 中填写的 Environment
+    environment: production   # 必须匹配 NuGet Trusted Publishing 中填写的 Environment
     permissions:
       contents: write   # 允许创建 GitHub Release
       id-token: write   # 允许 OIDC token（NuGet Trusted Publishing 必需）
