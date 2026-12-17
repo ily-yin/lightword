@@ -55,7 +55,7 @@ jobs:
         id: nuget-login
         uses: NuGet/login@v1
         with:
-          user: ilyyin   # NuGet 账户用户名（非邮箱），与 Trusted Publishing 的 Package owner 一致
+          user: ily.yin   # NuGet 账户用户名（policy creator），必须与创建 Trusted Publishing 策略的账号一致，不是 Package owner
 
       # 推送到 NuGet.org（用 OIDC 换取的临时 key）
       - name: Push to NuGet.org
