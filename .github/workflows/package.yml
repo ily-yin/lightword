@@ -9,6 +9,8 @@ on:
 jobs:
   pack:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # 允许创建 GitHub Release（默认 token 为只读，必须显式声明）
     env:
       NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
     steps:
